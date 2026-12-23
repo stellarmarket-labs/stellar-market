@@ -32,18 +32,31 @@ export function useFocusTrap(
     const container = containerRef.current;
     if (!container) return;
 
-    const getFocusableElements = () =>
-      Array.from(
-        container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTORS),
-      );
-
-    const initialFocusable = getFocusableElements()[0];
+    const initialFocusable = Array.from(
+      container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTORS),
+    )[0];
 
     if (initialFocusRef?.current) {
       initialFocusRef.current.focus();
     } else {
       initialFocusable?.focus();
     }
+
+    return () => {
+      previousFocusRef.current?.focus();
+    };
+  }, [open, containerRef, initialFocusRef]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const container = containerRef.current;
+    if (!container) return;
+
+    const getFocusableElements = () =>
+      Array.from(
+        container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTORS),
+      );
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && onClose) {
@@ -74,10 +87,6 @@ export function useFocusTrap(
     };
 
     document.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      previousFocusRef.current?.focus();
-    };
-  }, [open, onClose, containerRef, initialFocusRef]);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [open, onClose, containerRef]);
 }

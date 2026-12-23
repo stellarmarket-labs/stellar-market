@@ -870,6 +870,27 @@ fn configure_governance_rejects_invalid_params() {
 }
 
 #[test]
+fn direct_admin_proposal_rejects_invalid_governance_params() {
+    let ctx = setup();
+
+    assert_eq!(
+        ctx.escrow.try_propose_admin_action(
+            &ctx.signer,
+            &AdminAction::ConfigureGovernance(
+                ctx.rep_id.clone(),
+                0,
+                TIMELOCK,
+                GRACE,
+                QUORUM,
+                PASS_BPS,
+                0,
+            ),
+        ),
+        Err(Ok(EscrowError::Unauthorized))
+    );
+}
+
+#[test]
 fn configure_governance_timelock_blocks_immediate_execution() {
     let env = Env::default();
     env.mock_all_auths();

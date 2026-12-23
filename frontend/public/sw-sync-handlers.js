@@ -22,6 +22,7 @@ async function syncPendingActions(type) {
   try {
     const db = await openDB();
     const actions = await getActionsByType(db, type);
+    let authRequired = 0;
 
     for (const action of actions) {
       // Guard: drop actions already at or over the cap before retrying them
@@ -57,6 +58,9 @@ async function syncPendingActions(type) {
             icon: "/icon-192.png",
             badge: "/favicon.svg",
           });
+        } else if (response.status === 401 || response.status === 403) {
+          await markActionAuthRequired(db, action.id);
+          authRequired += 1;
         } else if (response.status >= 400 && response.status < 500) {
           // Client error - don't retry
           await deleteAction(db, action.id);
@@ -69,9 +73,43 @@ async function syncPendingActions(type) {
         await recordFailure(db, action);
       }
     }
+
+    if (authRequired > 0) {
+      const clients = await self.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      for (const client of clients) {
+        client.postMessage({
+          type: "SYNC_AUTH_REQUIRED",
+          detail: { count: authRequired },
+        });
+      }
+    }
   } catch (error) {
     console.error("[SW] Error in syncPendingActions:", error);
   }
+}
+
+async function markActionAuthRequired(db, id) {
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction("pending", "readwrite");
+    const store = tx.objectStore("pending");
+    const getRequest = store.get(id);
+
+    getRequest.onsuccess = () => {
+      const action = getRequest.result;
+      if (!action) {
+        resolve();
+        return;
+      }
+      action.authRequired = true;
+      const putRequest = store.put(action);
+      putRequest.onsuccess = () => resolve();
+      putRequest.onerror = () => reject(putRequest.error);
+    };
+    getRequest.onerror = () => reject(getRequest.error);
+  });
 }
 
 // Increments the retry count and drops the action once MAX_RETRIES is reached

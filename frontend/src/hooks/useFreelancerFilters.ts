@@ -22,7 +22,7 @@ function parseFiltersFromParams(searchParams: URLSearchParams): FreelancerFilter
   return {
     search: searchParams.get("search") || "",
     skills: skills ? skills.split(",") : [],
-    page: isNaN(page) ? 1 : page,
+    page: isNaN(page) ? 1 : Math.max(1, page),
   };
 }
 

@@ -1242,10 +1242,29 @@ impl EscrowContract {
         // for approval (issue #1154). `execute_proposal_internal` re-checks this,
         // but catching it here means signers never spend coordination effort
         // approving a proposal that was invalid the moment it was created.
-        if let AdminAction::SetFeeBps(fee) = action {
-            if fee > MAX_FEE_BPS {
-                return Err(EscrowError::InvalidFee);
+        match &action {
+            AdminAction::SetFeeBps(fee) => {
+                if *fee > MAX_FEE_BPS {
+                    return Err(EscrowError::InvalidFee);
+                }
             }
+            AdminAction::ConfigureGovernance(
+                _,
+                voting_period_secs,
+                _,
+                _,
+                _,
+                pass_threshold_bps,
+                _,
+            ) => {
+                if *voting_period_secs == 0
+                    || *pass_threshold_bps == 0
+                    || *pass_threshold_bps > 10_000
+                {
+                    return Err(EscrowError::Unauthorized);
+                }
+            }
+            _ => {}
         }
 
         let mut count: u64 = env

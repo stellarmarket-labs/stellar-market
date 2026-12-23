@@ -1,5 +1,7 @@
 'use client';
 
+import { SYNC_AUTH_REQUIRED_EVENT } from './syncEvents';
+
 /**
  * Registers the service worker for offline support and caching.
  * 
@@ -20,6 +22,18 @@ export async function registerServiceWorker() {
     process.env.NODE_ENV === 'production'
   ) {
     try {
+      if (typeof navigator.serviceWorker.addEventListener === 'function') {
+        navigator.serviceWorker.addEventListener('message', (event) => {
+          if (event.data?.type === 'SYNC_AUTH_REQUIRED') {
+            window.dispatchEvent(
+              new CustomEvent(SYNC_AUTH_REQUIRED_EVENT, {
+                detail: event.data.detail,
+              }),
+            );
+          }
+        });
+      }
+
       const registration = await navigator.serviceWorker.register('/sw.js', {
         scope: '/',
       });
